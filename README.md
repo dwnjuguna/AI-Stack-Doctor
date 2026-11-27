@@ -43,7 +43,7 @@ The code is MIT — free forever. The cloud service is where the business value 
 | Single audit run | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Self-hosted dashboard | ✅ Full | — | — | — | — |
 | Audit history & trends | ✅ Self-hosted | — | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
-| All 44 company profiles | ✅ Self-hosted | 10 profiles | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
+| All 47 company profiles | ✅ Self-hosted | 10 profiles | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
 | Agentic scheduler | ✅ Self-hosted | — | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
 | Enhanced prescriptions | ✅ Self-hosted | Basic only | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
 | Cohort filtering | ✅ Self-hosted | — | 🔒 Pro | 🔒 Pro | 🔒 Enterprise |
@@ -97,7 +97,7 @@ scheduling, and team features — without managing infrastructure.
 | 💰 **ROI Layer** | Every recommendation includes gap cost, fix cost, projected ROI, payback period |
 | 📖 **User Guide** | Beautiful non-technical landing page at `/guide` with research-backed stats |
 | ⚡ **Quick Readiness Check** | 5-question self-check on `/guide`, instant tier result, no email required — free-tier entry point before the full audit |
-| 🌍 **44 Company Profiles** | US, Europe, Asia, Latin America, Africa — including first-ever African AI benchmarks |
+| 🌍 **47 Company Profiles** | US, Europe, Asia, Latin America, Africa — including first-ever African AI benchmarks |
 | 🔍 **Cohort Filtering** | Filter by industry (28 categories), size, and region |
 | ⏱️ **Agentic Scheduler** | Autonomous audit scheduling, change detection, and alerts |
 | 🔒 **Security Foundation** | Auth scaffolding, audit logging, Gov Edition roadmap |
@@ -129,7 +129,7 @@ scheduling, and team features — without managing infrastructure.
     ┌───────────────────────────────────────────────────────────┐
     │               dashboard_server.py  (Flask)                 │
     │                                                            │
-    │  31 Routes across 8 categories:                            │
+    │  32 Routes across 7 categories:                            │
     │  ├── Pages   /  /guide  /intake  /legal  /security        │
     │  ├── Data    /api/summary  /companies  /trend  /compare   │
     │  ├── Intake  /api/intake/submit                            │
@@ -206,7 +206,7 @@ User Input (company + mode)
 │  └─ Capability overlaps · wasted spend                  │
 │                                                         │
 │  Tool 6: benchmark_against_peers                        │
-│  └─ 3-company comparison from 44 intel profiles         │
+│  └─ 3-company comparison from 47 intel profiles         │
 │                                                         │
 └────────────────────────────────────────────────────────┘
         │
@@ -312,10 +312,10 @@ Every audit now flags at-risk tools and estimates annual spend at risk from cons
 
 ## 🌍 Company Intelligence Coverage
 
-**44 pre-loaded company profiles across 5 regions and 28 industries:**
+**47 pre-loaded company profiles across 5 regions and 28 industries:**
 
-### 🇺🇸 United States (17)
-Google · Microsoft · NVIDIA · Meta · OpenAI · Anthropic · Netflix · Tesla · Apple · Amazon · Mistral · Salesforce · Adobe · AMD · Oracle · Broadcom · Intel
+### 🇺🇸 United States (20)
+Google · Microsoft · NVIDIA · Meta · OpenAI · Anthropic · Netflix · Tesla · Apple · Amazon · Mistral · Salesforce · Adobe · AMD · Oracle · Broadcom · Intel · Stripe · HubSpot · Klaviyo
 
 ### 🇪🇺 Europe (10)
 Stability AI · DeepL · Synthesia · Aleph Alpha · ElevenLabs · DeepMind · Revolut · Adyen · Klarna · Wise
@@ -389,12 +389,12 @@ python3 intake_reader.py --file intake_acme.json --export both
 ```
 ai-stack-doctor/
 │
-├── 🤖  ai_stack_health_agent_v3.py  # Main audit agent (CLI + API + 44 companies)
+├── 🤖  ai_stack_health_agent_v3.py  # Main audit agent (CLI + API + 47 companies)
 ├── 📄  pdf_export.py                # Dark-themed PDF report generator
 ├── 📋  intake_reader.py             # Client intake → personalized audit runner
 ├── 🗂️  batch_runner.py              # Audit every pre-loaded company into the history DB
 │
-├── 🌐  dashboard_server.py          # Flask backend (31 routes)
+├── 🌐  dashboard_server.py          # Flask backend (32 routes)
 ├── ⏱️  scheduler.py                 # Agentic scheduler (zero external deps)
 │
 ├── 🔌  mcp_server/                  # MCP server (free tier, live)

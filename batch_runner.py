@@ -5,7 +5,7 @@ Runs a full v4 audit on every company in COMPANY_INTEL and saves results
 to ai_stack_history.db. Run once locally to pre-populate the dashboard.
 
 Usage:
-    python3 batch_runner.py              # run all 44 companies
+    python3 batch_runner.py              # run all 47 companies
     python3 batch_runner.py --limit 5   # run first 5 (for testing)
     python3 batch_runner.py --skip "meta,google"  # skip specific companies
 """

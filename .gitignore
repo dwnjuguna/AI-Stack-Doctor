@@ -30,7 +30,6 @@ ai_stack_history.db
 ai_stack_report_*.txt
 ai_stack_report_*.pdf
 ai_stack_*.txt
-ai_stack_*.pdf
 
 # Search config may contain API keys — exclude by default
 # (users should create their own from search_config.json.example)
@@ -251,15 +250,8 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# ── Confidential / Pricing / Enterprise ─────────────────────
-guide.html
+# ── Internal specs — not for the public repo ─────────────────
 MCP_SERVER_SPEC.md
-legal.html
-dashboard.html
-dashboard_server.py
-pdf_export.py
-intake_form.html
-scheduler.py
 
 # ── Runtime / Never commit ───────────────────────────────────
 *.db

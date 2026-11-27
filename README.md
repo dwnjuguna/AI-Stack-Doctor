@@ -415,7 +415,7 @@ ai-stack-doctor/
 │
 ├── 📂  runs/                        # Saved audit reports from scripts/ (local, gitignored)
 │
-├── 🎨  dashboard.html               # Intelligence dashboard (44 companies)
+├── 🎨  dashboard.html               # Intelligence dashboard (44-company demo dataset)
 ├── 📝  intake_form.html             # Smart 4-persona intake form
 ├── 📖  guide.html                   # Non-technical user guide
 ├── ⚖️  legal.html                   # Legal & privacy (GDPR/CCPA/EU AI Act)

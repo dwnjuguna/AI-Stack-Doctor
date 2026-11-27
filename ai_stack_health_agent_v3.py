@@ -3004,21 +3004,34 @@ def run_api_server(port: int = 8080):
 
 
 # ── Main CLI ──────────────────────────────────────────────────────────────────
+API_KEY_HELP = ("ANTHROPIC_API_KEY is not set. Get a key at console.anthropic.com, then run:\n"
+                '  export ANTHROPIC_API_KEY="sk-ant-..."\n'
+                "Add that line to ~/.zshrc (or ~/.bashrc) to keep it across terminal sessions.")
+
+
+def has_api_key() -> bool:
+    """True if an Anthropic credential is set.
+
+    The SDK accepts either ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN. This is
+    the single source of truth for that check: the CLI, the dashboard and the
+    MCP server all call it, so they can't disagree about what counts as "set".
+    Unlike require_api_key() it never prints or exits, so it is safe in the MCP
+    server, where stdout carries the JSON-RPC protocol.
+    """
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+
+
 def require_api_key() -> None:
     """Exit with one clear line if no Anthropic credential is set.
 
     Without this, a missing key only surfaces at the first Claude call, as a
     ~30-line TypeError traceback from inside the SDK ("Could not resolve
-    authentication method"). The SDK accepts either ANTHROPIC_API_KEY or
-    ANTHROPIC_AUTH_TOKEN, so either one passes. Called only by the paths that
-    reach Claude (interactive audit, --api); --history and --set-search work
-    without a key.
+    authentication method"). Called only by the paths that reach Claude
+    (interactive audit, --api); --history and --set-search work without a key.
     """
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+    if has_api_key():
         return
-    msg = ("ANTHROPIC_API_KEY is not set. Get a key at console.anthropic.com, then run:\n"
-           '  export ANTHROPIC_API_KEY="sk-ant-..."\n'
-           "Add that line to ~/.zshrc (or ~/.bashrc) to keep it across terminal sessions.")
+    msg = API_KEY_HELP
     if RICH:
         console.print(f"\n[red]✗ {msg}[/red]\n")
     else:

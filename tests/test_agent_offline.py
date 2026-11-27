@@ -256,6 +256,45 @@ class TestModeMenu(unittest.TestCase):
         self.assertEqual(self.choose("3"), ("Generic", "generic"))
 
 
+def env_without_credentials():
+    return {k: v for k, v in os.environ.items()
+            if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+
+
+class TestHasApiKey(unittest.TestCase):
+    """One source of truth for "is a credential set"; the CLI, dashboard and
+    MCP server all call it."""
+
+    def test_false_when_neither_set(self):
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            self.assertFalse(asd.has_api_key())
+
+    def test_true_for_either_credential(self):
+        for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+            with mock.patch.dict(os.environ, {var: "x"}, clear=True):
+                self.assertTrue(asd.has_api_key(), var)
+
+    def test_empty_string_counts_as_unset(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}, clear=True):
+            self.assertFalse(asd.has_api_key())
+
+    def test_never_prints_or_exits(self):
+        # Safe in the MCP server, where stdout carries the JSON-RPC protocol.
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                asd.has_api_key()
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+
+    def test_require_api_key_follows_has_api_key(self):
+        with mock.patch.object(asd, "has_api_key", return_value=True):
+            asd.require_api_key()  # must not raise
+        with mock.patch.object(asd, "has_api_key", return_value=False), \
+                mock.patch.object(asd, "RICH", False):
+            with self.assertRaises(SystemExit):
+                quiet(asd.require_api_key)
+
+
 class TestRequireApiKey(unittest.TestCase):
 
     def test_exits_cleanly_without_credentials(self):
@@ -270,6 +309,144 @@ class TestRequireApiKey(unittest.TestCase):
         for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
             with mock.patch.dict(os.environ, {var: "x"}, clear=True):
                 asd.require_api_key()  # must not raise
+
+
+# ── Dashboard and MCP server without a key ───────────────────────────────────
+
+def _import_fresh(module_name, workdir=None):
+    """Import a repo module, restoring cwd afterwards.
+
+    dashboard_server seeds a DB in the cwd at import, and mcp_server.server
+    chdirs into the repo root. Neither may leak into the other tests.
+    """
+    cwd = os.getcwd()
+    try:
+        if workdir:
+            os.chdir(workdir)
+        sys.modules.pop(module_name, None)
+        return __import__(module_name, fromlist=["_"])
+    finally:
+        os.chdir(cwd)
+
+
+try:
+    import flask  # noqa: F401
+    HAVE_FLASK = True
+except ImportError:
+    HAVE_FLASK = False
+
+try:
+    import mcp  # noqa: F401
+    HAVE_MCP = True
+except ImportError:
+    HAVE_MCP = False
+
+
+@unittest.skipUnless(HAVE_FLASK, "flask not installed")
+class TestDashboardWithoutKey(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.calls = []
+        cls.scheduled = []
+
+        class FakeScheduler:
+            def start(self_inner): pass
+            def run_now(self_inner, sid):
+                cls.calls.append(sid)
+                return True
+            def schedule(self_inner, company, *a, **k):
+                cls.scheduled.append(company)
+                return {"company": company}
+
+        fake = types.ModuleType("scheduler")
+        fake.get_scheduler = lambda: FakeScheduler()
+        # Stub the scheduler: the real one starts a background thread that
+        # could run due audits. Import with no credentials to capture the
+        # startup warning.
+        err = io.StringIO()
+        with mock.patch.dict(sys.modules, {"scheduler": fake}), \
+                mock.patch.dict(os.environ, env_without_credentials(), clear=True), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            cls.dash = _import_fresh("dashboard_server", cls._tmp.name)
+        cls.startup_stderr = err.getvalue()
+        cls.client = cls.dash.app.test_client()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_startup_warns_on_stderr_and_keeps_running(self):
+        self.assertIn("ANTHROPIC_API_KEY is not set", self.startup_stderr)
+        self.assertEqual(self.startup_stderr.strip().count("\n"), 0, "expected one warning line")
+
+    def test_audit_route_returns_503_json_without_key(self):
+        self.calls.clear()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            resp = self.client.post("/api/scheduler/schedule/abc/run")
+        self.assertEqual(resp.status_code, 503)
+        body = resp.get_json()
+        self.assertIn("no Anthropic API key", body["error"])
+        self.assertIn("export ANTHROPIC_API_KEY", body["how_to_fix"])
+        self.assertEqual(self.calls, [], "no audit may start without a key")
+
+    def test_add_schedule_returns_503_without_key(self):
+        # A schedule saved without a key would fail every time it came due.
+        self.scheduled.clear()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            resp = self.client.post("/api/scheduler/schedule", json={"company": "Acme"})
+        self.assertEqual(resp.status_code, 503)
+        self.assertIn("export ANTHROPIC_API_KEY", resp.get_json()["how_to_fix"])
+        self.assertEqual(self.scheduled, [], "nothing may be saved without a key")
+
+    def test_add_schedule_works_with_key(self):
+        self.scheduled.clear()
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x"}, clear=True):
+            resp = self.client.post("/api/scheduler/schedule", json={"company": "Acme"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.scheduled, ["Acme"])
+
+    def test_audit_route_runs_with_key(self):
+        self.calls.clear()
+        with mock.patch.dict(os.environ, {"ANTHROPIC_AUTH_TOKEN": "x"}, clear=True):
+            resp = self.client.post("/api/scheduler/schedule/abc/run")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.calls, ["abc"])
+
+    def test_data_routes_work_without_key(self):
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            self.assertEqual(self.client.get("/api/summary").status_code, 200)
+
+
+@unittest.skipUnless(HAVE_MCP, "mcp not installed")
+class TestMcpWithoutKey(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = _import_fresh("mcp_server.server")
+
+    def test_run_audit_returns_clear_error_without_key(self):
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True), \
+                mock.patch.object(self.srv.engine, "run_agent") as run_agent:
+            with self.assertRaises(self.srv.ToolError) as cm:
+                self.srv._tool_run_audit({"stack": {"name": "Acme Widgets"}})
+        self.assertIn("ANTHROPIC_API_KEY", str(cm.exception))
+        run_agent.assert_not_called()
+
+    def test_list_benchmarks_works_without_key(self):
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True):
+            self.assertIsInstance(self.srv._tool_list_benchmarks({}), dict)
+
+    def test_startup_warning_goes_to_stderr_only(self):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True), \
+                mock.patch.object(self.srv.asyncio, "run", side_effect=lambda coro: coro.close()), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.srv.main()
+        self.assertEqual(out.getvalue(), "", "stdout carries JSON-RPC; it must stay empty")
+        self.assertIn("ANTHROPIC_API_KEY is not set", err.getvalue())
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ Requirements:
     pip3 install flask
 """
 
-import sqlite3, json, re, argparse, webbrowser, os, logging, pathlib, urllib.request
+import sqlite3, json, re, argparse, webbrowser, os, sys, logging, pathlib, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from flask import Flask, jsonify, send_from_directory, request
@@ -587,6 +587,34 @@ def quick_check_interest():
             pass  # never block a capture if Formspree is down
     return jsonify({"ok": True, "position": len(entries)})
 
+# ── ANTHROPIC KEY CHECK ───────────────────────────────────────────────────────
+# Pages and data routes work without a key, so a missing key must not stop the
+# server. Only routes that start an audit need it. This is separate from the
+# Pro-tier require_api_key() decorator above, which guards *our* API keys.
+def _anthropic_key_missing() -> bool:
+    from ai_stack_health_agent_v3 import has_api_key  # single source of truth
+    return not has_api_key()
+
+def _audits_disabled_response():
+    """503 + JSON explaining how to set the key, instead of a 500 traceback
+    from the SDK when an audit thread reaches the first Claude call."""
+    from ai_stack_health_agent_v3 import API_KEY_HELP
+    return jsonify({
+        "error": "Audits are disabled: no Anthropic API key is configured on the server.",
+        "how_to_fix": API_KEY_HELP,
+    }), 503
+
+# Module level, not under __main__: production runs `gunicorn dashboard_server:app`
+# (render.yaml), which never executes the __main__ block, so a check there
+# would only ever warn local users. stderr keeps stdout clean.
+try:
+    if _anthropic_key_missing():
+        print("WARNING: ANTHROPIC_API_KEY is not set; audits are disabled "
+              "(dashboard pages and history still work). "
+              "Set it with: export ANTHROPIC_API_KEY=sk-ant-...", file=sys.stderr)
+except Exception as _ke:  # never let the warning take the dashboard down
+    print(f"  ⚠ Could not check ANTHROPIC_API_KEY: {_ke}", file=sys.stderr)
+
 # ── AGENTIC SCHEDULER ROUTES ──────────────────────────────────────────────────
 
 @app.route("/api/scheduler/status")
@@ -610,6 +638,10 @@ def add_schedule():
     """
     if not _scheduler:
         return jsonify({"error": "Scheduler not available"}), 503
+    # Reject up front: a schedule saved without a key would fail every time its
+    # audit came due, with the error only visible in the server log.
+    if _anthropic_key_missing():
+        return _audits_disabled_response()
     data        = request.get_json() or {}
     company     = data.get("company", "").strip()
     mode        = data.get("mode", "competitor")
@@ -650,6 +682,8 @@ def run_now(schedule_id):
     """Trigger an immediate audit for a schedule."""
     if not _scheduler:
         return jsonify({"error": "Scheduler not available"}), 503
+    if _anthropic_key_missing():
+        return _audits_disabled_response()
     ok = _scheduler.run_now(schedule_id)
     return jsonify({"ok": ok, "message": "Audit started in background"})
 
@@ -754,11 +788,7 @@ if __name__ == "__main__":
     # Render.com injects PORT as env variable — always respect it
     port = args.port or int(os.environ.get("PORT", 5050))
 
-    # Check API key is set
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("WARNING: ANTHROPIC_API_KEY environment variable not set.")
-        print("Set it with: export ANTHROPIC_API_KEY=sk-ant-...")
-
+    # (Missing-key warning now runs at import time; see "ANTHROPIC KEY CHECK".)
     print(f"\n🤖 AI Stack Doctor — History Dashboard")
     print(f"   Open: http://localhost:{port}")
     print(f"   Tip:  If the DB is empty, visit /api/seed to load demo data\n")

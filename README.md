@@ -360,6 +360,8 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 echo 'export ANTHROPIC_API_KEY="sk-ant-..."' >> ~/.zshrc && source ~/.zshrc
 ```
 
+> The dashboard and MCP server start without a key, but audits are disabled until `ANTHROPIC_API_KEY` is set.
+
 ### 2. Run the CLI Agent
 ```bash
 python3 ai_stack_health_agent_v3.py

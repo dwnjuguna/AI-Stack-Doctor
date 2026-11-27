@@ -141,6 +141,17 @@ def _tool_run_audit(args: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(persist, bool):
         raise ToolError("'persist' must be a boolean.")
 
+    # Fail before the engine runs: without a key the SDK raises a long
+    # TypeError at the first Claude call. get_audit_history and list_benchmarks
+    # never reach Claude, so they are not gated.
+    if not engine.has_api_key():
+        raise ToolError(
+            "run_audit needs an Anthropic API key, but ANTHROPIC_API_KEY is not set "
+            "for this server. Add it to the \"env\" block of this server's entry in "
+            "your MCP client config (e.g. claude_desktop_config.json) and restart the "
+            "client. get_audit_history and list_benchmarks work without a key."
+        )
+
     # Pull prior report for delta tracking (engine does the same in its CLI flow).
     prev = engine.get_last_report(company) if mode != "generic" else None
 
@@ -423,6 +434,12 @@ async def _serve() -> None:
 
 def main() -> None:
     """Serve the free tier over stdio until the client disconnects."""
+    # stderr only: stdout carries the JSON-RPC protocol, so any print() to it
+    # would corrupt the stream. Clients show stderr in their server logs.
+    if not engine.has_api_key():
+        print("ai-stack-doctor MCP: ANTHROPIC_API_KEY is not set; run_audit will "
+              "return an error. get_audit_history and list_benchmarks still work.",
+              file=sys.stderr)
     try:
         asyncio.run(_serve())
     except KeyboardInterrupt:

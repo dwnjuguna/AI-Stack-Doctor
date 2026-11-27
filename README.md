@@ -584,6 +584,8 @@ Contributions are very welcome! Priority areas:
 - **Translations** — guide.html in other languages
 - **UI improvements** — dashboard, intake form, guide
 
+Before opening a PR, run the offline tests (stdlib only, no API key needed): `python3 -m unittest discover tests`
+
 ### 🔍 Open Items — Model Provenance Risk
 
 The Model Provenance & Access-Continuity flag (three factors rated Low / Medium /

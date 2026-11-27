@@ -2827,25 +2827,30 @@ def prompt_mode() -> tuple[str, str]:
             "     [dim]Research any external company's AI stack[/dim]\n\n"
             "  [bold white]3[/bold white]  [cyan]GENERIC[/cyan] audit\n"
             "     [dim]Score against industry best practices — no specific company[/dim]\n\n"
-            "  [bold white]4[/bold white]  Exit\n"
+            "  [bold white]4[/bold white]  View past audits\n"
+            "     [dim]Browse saved reports and score history[/dim]\n\n"
+            "  [bold white]5[/bold white]  Exit\n"
             "     [dim]Close AI Stack Doctor and return to the terminal[/dim]",
             border_style="cyan", padding=(1, 2)
         ))
-        choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3","4"], default="2")
+        choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3","4","5"], default="2")
     else:
         print("\n── Audit Mode ──────────────────────────────")
         print("  1  Analyze YOUR OWN company")
         print("  2  Analyze a COMPETITOR")
         print("  3  GENERIC audit (industry best-practice benchmark)")
-        print("  4  Exit")
-        choice = input("Choose [1/2/3/4]: ").strip().lower() or "2"
+        print("  4  View past audits")
+        print("  5  Exit")
+        choice = input("Choose [1/2/3/4/5]: ").strip().lower() or "2"
 
-    # Exit: main() breaks its loop when the company name is "quit"/"exit"/"q",
-    # but the mode menu only accepted 1/2/3, so the only way to exit was to pick
-    # a mode and then type "quit" as the company name — which nothing told the
-    # user. Option 4 (or quit/exit/q in the plain-text menu) returns that
-    # sentinel directly.
-    if choice in ("4", "q", "quit", "exit"):
+    # main() treats the company names "history" and "quit"/"exit"/"q" as
+    # commands. The mode menu used to accept only 1/2/3, so neither command was
+    # reachable from it, even though the welcome banner advertised both.
+    # Options 4 and 5 (or the words themselves in the plain-text menu) return
+    # those sentinels directly; Exit stays last by convention.
+    if choice in ("4", "history", "h"):
+        return "history", "history"
+    if choice in ("5", "q", "quit", "exit"):
         return "quit", "quit"
 
     if choice == "3":
@@ -3050,7 +3055,7 @@ def main():
             "  • Your company / competitor / generic audit modes\n"
             "  • Governance · Redundancy detection · Confidence scoring\n"
             "  • REST API mode (--api flag)[/dim]\n\n"
-            "[dim]Type 'history' to browse past audits. Type 'quit' to exit.[/dim]",
+            "[dim]Choose 4 at the menu to browse past audits, or 5 to exit.[/dim]",
             title="[bold white]🤖 Welcome[/bold white]",
             border_style="cyan", padding=(1, 2)
         ))
@@ -3059,7 +3064,7 @@ def main():
         print(" 🤖 AI Stack Doctor v3")
         print("="*60)
         print("Top-tier intelligence · Historical tracking · API mode")
-        print("Type 'history' to browse past audits. 'quit' to exit.")
+        print("Choose 4 at the menu to browse past audits, or 5 to exit.")
         print("-"*60)
 
     while True:

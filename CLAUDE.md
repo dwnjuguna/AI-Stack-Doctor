@@ -40,6 +40,7 @@ python3 -m py_compile ai_stack_health_agent_v3.py # syntax check
 - **Paste raw stdout, never summarize it.** When reporting test runs, smoke tests, diffs, or command output, show the actual output verbatim. Summaries have hidden real defects here before.
 - **Sanity check before every commit.** At minimum run `py_compile` on changed Python files. For any change to prompts, tools, parsing, or safety nets, run a live audit against a real company and review the output. Live audits have been the main way defects are found in this project.
 - **Atomic commits.** One logical change per commit, with a descriptive message. Never suggest committing straight after an edit without a check.
+- **Check what's staged before every commit.** Run `git diff --staged` and confirm every hunk belongs to the change being committed. Uncommitted edits from earlier sessions must get their own commit.
 - **Show exact before/after diffs** for proposed changes.
 - **Clean DB rows with self-verifying SQL.** When fixing corrupted or duplicate rows in `ai_stack_history.db`, use `WHERE` clauses specific enough that a `SELECT` with the same clause shows exactly the rows you intend to change, and run that `SELECT` first.
 

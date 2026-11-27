@@ -1307,57 +1307,6 @@ def get_roi_context(company_size: str = "", industry: str = "") -> str:
     return "\n".join(lines)
 
 
-# ── Prescription Priority Framework ──────────────────────────────────────────
-# Used by the agent to score and prioritize recommendations consistently.
-# Priority Score = (Impact × Urgency) ÷ Complexity
-# Impact:    1–5 (revenue/risk effect)
-# Urgency:   1–5 (time sensitivity)
-# Complexity: 1–5 (implementation effort)
-
-PRESCRIPTION_PRIORITY = {
-    "CRITICAL": {
-        "criteria": [
-            "Compliance violation risk (regulatory fine exposure)",
-            "Security vulnerability in AI systems",
-            "Score gap > 5 points in any domain",
-            "Gap cost > $500K/year",
-            "Competitive threat — competitor has capability, you don't",
-        ],
-        "sla": "Address within 30 days",
-        "color": "🔴",
-    },
-    "HIGH": {
-        "criteria": [
-            "Significant revenue or cost impact ($100K–$500K/year)",
-            "Score gap 3–5 points in any domain",
-            "Blocking other improvements (dependency chain)",
-            "Customer-facing AI quality issues",
-        ],
-        "sla": "Address within 90 days",
-        "color": "🟠",
-    },
-    "MEDIUM": {
-        "criteria": [
-            "Moderate improvement opportunity ($50K–$100K/year)",
-            "Score gap 1–3 points",
-            "Best practice gap without immediate risk",
-            "Technical debt accumulation",
-        ],
-        "sla": "Address within 6 months",
-        "color": "🟡",
-    },
-    "LOW": {
-        "criteria": [
-            "Optimization opportunity (< $50K/year impact)",
-            "Minor gap vs industry best practice",
-            "Nice-to-have capability",
-            "Future-proofing",
-        ],
-        "sla": "Address within 12 months",
-        "color": "🟢",
-    },
-}
-
 # ── Industry Value Map (REWIRED: highest-value AI domains per sector) ─────────
 # Source: McKinsey REWIRED — prioritize investments by domain value for the sector.
 # Used to rerank prescriptions so the highest-ROI domains surface first.
@@ -1481,69 +1430,6 @@ def get_industry_context(company: str, intel: dict, industry_hint: str = "",
     ]
     return "\n".join(lines)
 
-
-# ── Maturity Ladder Signals (REWIRED: death by pilots calibration) ────────────
-# Sharpens the 5-level maturity ladder with concrete observable signals.
-# Adds "Scaling Purgatory" — the most common stuck state per McKinsey research.
-
-MATURITY_SIGNALS = {
-    "Experimenting": [
-        "Running AI pilots with no production deployments",
-        "No dedicated ML engineering team",
-        "AI tools chosen by individual engineers, not centrally governed",
-    ],
-    "Building": [
-        "1-2 production AI systems live",
-        "Small ML team (1-5 engineers) hired",
-        "Basic MLOps: model versioning or experiment tracking in place",
-    ],
-    "Scaling": [
-        "Multiple production AI systems across 2+ business units",
-        "Dedicated ML platform team or internal AI platform forming",
-        "Structured MLOps with CI/CD for models",
-        "⚠ SCALING PURGATORY: many pilots, inconsistent production rollout — flag this explicitly",
-    ],
-    "Optimizing": [
-        "AI embedded in core product and operational workflows",
-        "LLMOps / model monitoring in place with alerting",
-        "Formal AI governance policy and model inventory",
-        "Cross-functional AI product teams (not siloed ML team)",
-    ],
-    "Leading": [
-        "AI is a core competitive moat, not a cost center",
-        "Published research, open-source contributions, or industry-first AI features",
-        "CAIO or equivalent C-suite AI leadership",
-        "AI talent density: 10%+ of engineering in AI/ML roles",
-    ],
-}
-
-QUICK_WIN_EXAMPLES = {
-    "GenAI / LLMs": [
-        "Sign up for Anthropic Claude API free tier — test in sandbox this week",
-        "Enable GitHub Copilot trial for engineering team — 30 days free",
-        "Run a 2-hour GenAI prompt engineering workshop with your team",
-    ],
-    "MLOps / LLMOps": [
-        "Enable LangSmith free tier for LLM observability — zero cost",
-        "Set up basic model monitoring with free Evidently AI",
-        "Create a model incident runbook this week — costs only time",
-    ],
-    "Data Engineering": [
-        "Audit your top 3 data pipelines for failures — free with existing tools",
-        "Enable dbt Cloud free tier for data transformation visibility",
-        "Document your data lineage in a single shared doc this week",
-    ],
-    "Governance / Compliance": [
-        "Draft a 1-page AI usage policy this week — costs only time",
-        "Create an AI model inventory spreadsheet — free, immediate value",
-        "Schedule a 1-hour compliance review with your legal team",
-    ],
-    "Agentic AI": [
-        "Explore LangChain free tier — build a simple agent prototype this week",
-        "Map your top 3 manual workflows that could be automated — costs only time",
-        "Join the CrewAI community and review open-source agent examples",
-    ],
-}
 
 def get_prescription_context() -> str:
     """Build concise prescription framework context for the agent."""

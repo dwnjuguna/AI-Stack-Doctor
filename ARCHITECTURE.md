@@ -14,7 +14,7 @@ flowchart TD
         UTIL["Utility flags<br/>--history · --set-search"]
     end
 
-    CLI --> KEY
+    CLI -->|audit chosen| KEY
     API --> KEY
     KEY["require_api_key()<br/>exits with one line if no credential"] --> PREV
     UTIL -.-> CFG[("search_config.json")]

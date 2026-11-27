@@ -19,6 +19,9 @@ See `ARCHITECTURE.md` for diagrams of the full audit pipeline.
 | `pdf_export.py`, `intake_reader.py` | PDF reports; intake-form-driven audits |
 | `*.html` | Dashboard, guide, intake form, legal, security pages |
 | `data/seed_audits.json` | Pre-computed seed audit data |
+| `tests/` | Offline unit tests (`test_agent_offline.py`); stdlib only, no API key or network |
+| `batch_runner.py` | Runs a full audit for every `COMPANY_INTEL` company and saves to the history DB |
+| `scripts/` | Seed-refresh tooling: `audit_once.py`, `refresh_all.py`, `reparse_report.py`, `write_seed.py`; reports land in `runs/` |
 
 ## Commands
 
@@ -59,6 +62,12 @@ python3 -m unittest discover tests  # offline tests, no API key needed
 
 **Search queries**
 - Each tool slices its query list (e.g. `queries[:10]`). When adding queries, recount against the slice: `enrich_queries()` appends intel hints after the base queries, so items at the end get silently dropped.
+
+**API key handling**
+- `has_api_key()` in the agent is the single source of truth for "is a credential set" (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`). The CLI, dashboard and MCP server all call it; don't re-implement the check.
+- The CLI checks the key only when an audit is chosen (after the menu, and before `--api` starts). `--history`, `--set-search` and the menu's history and exit options must work without a key.
+- The dashboard and MCP server never exit on a missing key. They warn once on stderr; audit routes return HTTP 503 with a JSON `how_to_fix`, and `run_audit` returns a tool error. Pages, history and `list_benchmarks` keep working.
+- The MCP server never writes to stdout, which carries the JSON-RPC protocol. Warnings go to stderr, and the server uses `has_api_key()` (silent), never `require_api_key()` (prints and exits).
 
 **Data**
 - ASD uses publicly available information only. Don't add ingestion of licensed, paywalled, or redistribution-restricted reports.

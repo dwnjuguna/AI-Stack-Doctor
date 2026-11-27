@@ -104,6 +104,7 @@ scheduling, and team features — without managing infrastructure.
 | ⚖️ **Full Legal Layer** | GDPR, CCPA, EU AI Act, Data Processing Agreement |
 | 📉 **Deprecation Risk Intel** | Flags tools at high risk of being absorbed by major AI platforms |
 | 🔌 **MCP Server (Live)** | Free-tier Model Context Protocol server — run audits, pull history, and list benchmarks from Claude Desktop over stdio |
+| 🧪 **Offline Test Suite** | 45 tests, stdlib only — parsers, safety nets, query budgets, and missing-key handling run with no API key or network (Flask and MCP tests skip if those packages aren't installed) |
 
 ---
 
@@ -391,6 +392,7 @@ ai-stack-doctor/
 ├── 🤖  ai_stack_health_agent_v3.py  # Main audit agent (CLI + API + 44 companies)
 ├── 📄  pdf_export.py                # Dark-themed PDF report generator
 ├── 📋  intake_reader.py             # Client intake → personalized audit runner
+├── 🗂️  batch_runner.py              # Audit every pre-loaded company into the history DB
 │
 ├── 🌐  dashboard_server.py          # Flask backend (31 routes)
 ├── ⏱️  scheduler.py                 # Agentic scheduler (zero external deps)
@@ -402,6 +404,17 @@ ai-stack-doctor/
 ├── 📦  data/
 │   └── seed_audits.json            # Pre-computed audit seed data (REWIRED v4 batch)
 │
+├── 🧪  tests/                       # Offline test suite (stdlib only, no API key)
+│   └── test_agent_offline.py       #   parsers, safety nets, query budgets, key handling
+│
+├── 🛠️  scripts/                     # Seed-refresh tooling
+│   ├── audit_once.py               #   one audit → full report in runs/
+│   ├── refresh_all.py              #   re-run every seed company, resumable
+│   ├── reparse_report.py           #   re-parse a saved report (no API calls)
+│   └── write_seed.py               #   rebuild data/seed_audits.json from runs/
+│
+├── 📂  runs/                        # Saved audit reports from scripts/ (local, gitignored)
+│
 ├── 🎨  dashboard.html               # Intelligence dashboard (44 companies)
 ├── 📝  intake_form.html             # Smart 4-persona intake form
 ├── 📖  guide.html                   # Non-technical user guide
@@ -411,7 +424,8 @@ ai-stack-doctor/
 ├── ⚙️  requirements.txt             # Python dependencies
 ├── ☁️  render.yaml                  # Render.com deployment config
 ├── 🔐  .env.example                 # Environment variable template
-├── 📐  ARCHITECTURE.md              # Mermaid diagrams of the audit agent flo       
+├── 📐  ARCHITECTURE.md              # Mermaid diagrams of the audit agent flow
+├── 🧭  CLAUDE.md                    # Contributor and Claude Code guidance, invariants
 └── 📚  README.md                    # This file
 
 # Auto-created at runtime:

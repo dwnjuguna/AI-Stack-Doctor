@@ -3027,7 +3027,8 @@ def require_api_key() -> None:
     Without this, a missing key only surfaces at the first Claude call, as a
     ~30-line TypeError traceback from inside the SDK ("Could not resolve
     authentication method"). Called only by the paths that reach Claude
-    (interactive audit, --api); --history and --set-search work without a key.
+    (an audit chosen at the menu, --api); --history, --set-search and the menu's
+    history and exit options work without a key.
     """
     if has_api_key():
         return
@@ -3079,8 +3080,6 @@ def main():
         show_history(args.company)
         return
 
-    require_api_key()
-
     # ── Welcome banner
     if RICH:
         console.print()
@@ -3118,6 +3117,12 @@ def main():
             if company.lower() == "history":
                 show_history()
                 continue
+
+            # Checked here, after the menu, not before it: history and exit
+            # never reach Claude, so they must work without a key (the
+            # --history flag already did, but a check ahead of the menu made
+            # menu option 4 exit with the key error).
+            require_api_key()
 
             # ── Check for previous audit (delta tracking)
             prev = get_last_report(company) if company.lower() not in ("generic",) else None

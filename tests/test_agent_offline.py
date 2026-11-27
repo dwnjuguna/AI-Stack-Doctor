@@ -295,6 +295,41 @@ class TestHasApiKey(unittest.TestCase):
                 quiet(asd.require_api_key)
 
 
+class TestMenuWithoutKey(unittest.TestCase):
+    """The key check runs after the menu, so history and exit work without a
+    key. Regression: a check ahead of the menu made option 4 exit with the key
+    error even though --history worked."""
+
+    def run_main(self, menu_answers):
+        history = mock.Mock()
+        run_agent = mock.Mock()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True), \
+                mock.patch.object(sys, "argv", ["asd"]), \
+                mock.patch.object(asd, "init_db"), \
+                mock.patch.object(asd, "RICH", False), \
+                mock.patch.object(asd, "prompt_mode", side_effect=menu_answers), \
+                mock.patch.object(asd, "show_history", history), \
+                mock.patch.object(asd, "get_last_report", return_value=None), \
+                mock.patch.object(asd, "run_agent", run_agent):
+            try:
+                quiet(asd.main)
+                code = None
+            except SystemExit as e:
+                code = e.code
+        return code, history, run_agent
+
+    def test_history_then_exit_work_without_key(self):
+        code, history, run_agent = self.run_main([("history", "history"), ("quit", "quit")])
+        self.assertIsNone(code)
+        history.assert_called_once()
+        run_agent.assert_not_called()
+
+    def test_audit_without_key_exits_before_running(self):
+        code, _, run_agent = self.run_main([("Acme Widgets", "competitor")])
+        self.assertEqual(code, 1)
+        run_agent.assert_not_called()
+
+
 class TestRequireApiKey(unittest.TestCase):
 
     def test_exits_cleanly_without_credentials(self):

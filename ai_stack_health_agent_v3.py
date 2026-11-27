@@ -2352,7 +2352,13 @@ def run_tool(tool_name: str, tool_input: dict) -> str:
         sector_data = INDUSTRY_VALUE_MAP.get(slug, INDUSTRY_VALUE_MAP["default"])
         base += sector_data.get("benchmark_hints", [])
         queries = enrich_queries(base, intel)
-        results = [web_search(q) for q in queries[:6]]
+        # Slice relative to len(base), not a fixed count. With a fixed [:6], the
+        # 4 base queries plus a mapped sector's 2 benchmark_hints filled every
+        # slot, so all intel queries (search hints, blog site: queries) were
+        # silently dropped for pre-loaded companies. len(base) + 2 always runs
+        # every base query plus the first 2 intel queries. No change for
+        # unmapped sectors or companies without intel.
+        results = [web_search(q) for q in queries[:len(base) + 2]]
         return intel_block + "\n\n═══\n\n".join(results)
 
     return f"Unknown tool: {tool_name}"
@@ -2820,16 +2826,27 @@ def prompt_mode() -> tuple[str, str]:
             "  [bold white]2[/bold white]  Analyze a [cyan]COMPETITOR[/cyan]\n"
             "     [dim]Research any external company's AI stack[/dim]\n\n"
             "  [bold white]3[/bold white]  [cyan]GENERIC[/cyan] audit\n"
-            "     [dim]Score against industry best practices — no specific company[/dim]",
+            "     [dim]Score against industry best practices — no specific company[/dim]\n\n"
+            "  [bold white]4[/bold white]  Exit\n"
+            "     [dim]Close AI Stack Doctor and return to the terminal[/dim]",
             border_style="cyan", padding=(1, 2)
         ))
-        choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3"], default="2")
+        choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3","4"], default="2")
     else:
         print("\n── Audit Mode ──────────────────────────────")
         print("  1  Analyze YOUR OWN company")
         print("  2  Analyze a COMPETITOR")
         print("  3  GENERIC audit (industry best-practice benchmark)")
-        choice = input("Choose [1/2/3]: ").strip() or "2"
+        print("  4  Exit")
+        choice = input("Choose [1/2/3/4]: ").strip().lower() or "2"
+
+    # Exit: main() breaks its loop when the company name is "quit"/"exit"/"q",
+    # but the mode menu only accepted 1/2/3, so the only way to exit was to pick
+    # a mode and then type "quit" as the company name — which nothing told the
+    # user. Option 4 (or quit/exit/q in the plain-text menu) returns that
+    # sentinel directly.
+    if choice in ("4", "q", "quit", "exit"):
+        return "quit", "quit"
 
     if choice == "3":
         return "Generic", "generic"
@@ -3051,6 +3068,9 @@ def main():
             company, mode = prompt_mode()
 
             if company.lower() in ("quit", "exit", "q"):
+                # Same message as the KeyboardInterrupt handler so every exit
+                # path says goodbye; previously quit left the terminal silent.
+                console.print("\n\n[dim]Goodbye! 🤖[/dim]\n") if RICH else print("\nGoodbye!")
                 break
             if company.lower() == "history":
                 show_history()

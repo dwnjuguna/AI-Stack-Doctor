@@ -3004,6 +3004,28 @@ def run_api_server(port: int = 8080):
 
 
 # ── Main CLI ──────────────────────────────────────────────────────────────────
+def require_api_key() -> None:
+    """Exit with one clear line if no Anthropic credential is set.
+
+    Without this, a missing key only surfaces at the first Claude call, as a
+    ~30-line TypeError traceback from inside the SDK ("Could not resolve
+    authentication method"). The SDK accepts either ANTHROPIC_API_KEY or
+    ANTHROPIC_AUTH_TOKEN, so either one passes. Called only by the paths that
+    reach Claude (interactive audit, --api); --history and --set-search work
+    without a key.
+    """
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return
+    msg = ("ANTHROPIC_API_KEY is not set. Get a key at console.anthropic.com, then run:\n"
+           '  export ANTHROPIC_API_KEY="sk-ant-..."\n'
+           "Add that line to ~/.zshrc (or ~/.bashrc) to keep it across terminal sessions.")
+    if RICH:
+        console.print(f"\n[red]✗ {msg}[/red]\n")
+    else:
+        print(f"\n✗ {msg}\n", file=sys.stderr)
+    sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI Stack Doctor v3")
     parser.add_argument("--api",          action="store_true", help="Run as REST API server")
@@ -3036,12 +3058,15 @@ def main():
         return
 
     if args.api:
+        require_api_key()
         run_api_server(args.port)
         return
 
     if args.history:
         show_history(args.company)
         return
+
+    require_api_key()
 
     # ── Welcome banner
     if RICH:

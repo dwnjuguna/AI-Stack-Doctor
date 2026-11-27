@@ -14,9 +14,8 @@ flowchart TD
         UTIL["Utility flags<br/>--history · --set-search"]
     end
 
-    CLI -->|audit chosen| KEY
-    API --> KEY
-    KEY["require_api_key()<br/>exits with one line if no credential"] --> PREV
+    CLI -->|"audit chosen<br/>(menu re-asks if no key)"| PREV
+    API --> KEY["require_api_key()<br/>exits with one line if no credential"] --> PREV
     UTIL -.-> CFG[("search_config.json")]
     UTIL -.-> DB
 
@@ -34,7 +33,7 @@ flowchart TD
 
 Audit modes selected in `prompt_mode()` or the API body: `own` (internal-facing recommendations), `competitor`, and `generic` (scored against best-practice benchmarks). The CLI menu also offers "View past audits" (4) and "Exit" (5), which return `history` and `quit` instead of starting an audit.
 
-`require_api_key()` (backed by `has_api_key()`, which accepts `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`) runs once an audit mode is chosen at the CLI menu, and before the REST server starts. The `--history` and `--set-search` flags and the menu's history and exit options skip it, so they work without a key. The dashboard and MCP server never exit on a missing key: they warn on stderr and disable only the routes or tools that start an audit.
+`has_api_key()` (which accepts `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`) is the single credential check. When an audit mode (1, 2 or 3) is chosen at the CLI menu and no key is set, the menu prints the key help and redisplays, before asking for a company name; it never exits, so history and exit stay reachable. `require_api_key()`, which exits with one line, guards `--api` at startup. The `--history` and `--set-search` flags skip both, so they work without a key. The dashboard and MCP server never exit on a missing key: they warn on stderr and disable only the routes or tools that start an audit.
 
 `parse_overall_from_report()` anchors on the `OVERALL: NN/100` line followed by its health emoji, so a "Previous Overall" mention in the delta section is never mistaken for the current score.
 

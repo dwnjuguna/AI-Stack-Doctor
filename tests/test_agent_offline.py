@@ -241,7 +241,10 @@ class TestIndustrySlug(unittest.TestCase):
 class TestModeMenu(unittest.TestCase):
 
     def choose(self, answer):
-        with mock.patch.object(asd, "RICH", False), mock.patch("builtins.input", return_value=answer):
+        # A key is set: audit modes are gated on it (see TestModeMenuWithoutKey).
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x"}), \
+                mock.patch.object(asd, "RICH", False), \
+                mock.patch("builtins.input", return_value=answer):
             return quiet(asd.prompt_mode)
 
     def test_history_and_exit_reachable(self):
@@ -254,6 +257,53 @@ class TestModeMenu(unittest.TestCase):
 
     def test_generic(self):
         self.assertEqual(self.choose("3"), ("Generic", "generic"))
+
+    def test_company_modes_ask_for_name_with_key(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x"}), \
+                mock.patch.object(asd, "RICH", False), \
+                mock.patch("builtins.input", side_effect=["1", "Acme Widgets"]):
+            self.assertEqual(quiet(asd.prompt_mode), ("Acme Widgets", "own"))
+
+
+class TestModeMenuWithoutKey(unittest.TestCase):
+    """Choosing an audit mode without a key shows the help and redisplays the
+    menu, before asking for a company name. It must not exit: history and exit
+    stay reachable. side_effect lists (not return_value) so a regression fails
+    with StopIteration instead of looping forever."""
+
+    def run_menu(self, answers):
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, env_without_credentials(), clear=True), \
+                mock.patch.object(asd, "RICH", False), \
+                mock.patch("builtins.input", side_effect=answers) as inp, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            result = asd.prompt_mode()
+        return result, inp.call_count, err.getvalue()
+
+    def test_audit_choice_shows_help_and_redisplays_menu(self):
+        # "2" would normally ask for a company name; "5" is the second menu pass.
+        result, asked, err = self.run_menu(["2", "5"])
+        self.assertEqual(result, ("quit", "quit"))
+        self.assertEqual(asked, 2, "company name must not be requested without a key")
+        self.assertIn("ANTHROPIC_API_KEY is not set", err)
+
+    def test_every_audit_choice_is_gated(self):
+        for choice in ("1", "2", "3"):
+            result, asked, err = self.run_menu([choice, "4"])
+            self.assertEqual(result, ("history", "history"), choice)
+            self.assertEqual(asked, 2, choice)
+            self.assertIn("ANTHROPIC_API_KEY is not set", err, choice)
+
+    def test_history_and_exit_need_no_key(self):
+        for choice, expected in (("4", ("history", "history")), ("5", ("quit", "quit"))):
+            result, asked, err = self.run_menu([choice])
+            self.assertEqual(result, expected)
+            self.assertEqual(err, "", "no key message for history/exit")
+
+    def test_help_repeats_on_each_attempt(self):
+        _, asked, err = self.run_menu(["1", "2", "3", "5"])
+        self.assertEqual(asked, 4)
+        self.assertEqual(err.count("ANTHROPIC_API_KEY is not set"), 3)
 
 
 def env_without_credentials():
@@ -296,8 +346,9 @@ class TestHasApiKey(unittest.TestCase):
 
 
 class TestMenuWithoutKey(unittest.TestCase):
-    """The key check runs after the menu, so history and exit work without a
-    key. Regression: a check ahead of the menu made option 4 exit with the key
+    """main() itself no longer checks the key (the menu does, see
+    TestModeMenuWithoutKey), so history and exit work without one.
+    Regression: a check ahead of the menu made option 4 exit with the key
     error even though --history worked."""
 
     def run_main(self, menu_answers):
@@ -322,11 +373,6 @@ class TestMenuWithoutKey(unittest.TestCase):
         code, history, run_agent = self.run_main([("history", "history"), ("quit", "quit")])
         self.assertIsNone(code)
         history.assert_called_once()
-        run_agent.assert_not_called()
-
-    def test_audit_without_key_exits_before_running(self):
-        code, _, run_agent = self.run_main([("Acme Widgets", "competitor")])
-        self.assertEqual(code, 1)
         run_agent.assert_not_called()
 
 

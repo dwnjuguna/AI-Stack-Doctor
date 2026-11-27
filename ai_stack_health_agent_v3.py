@@ -2703,41 +2703,49 @@ def save_pdf(report: str, company: str) -> str:
 # ── Mode Selector ─────────────────────────────────────────────────────────────
 def prompt_mode() -> tuple[str, str]:
     """Ask the user which audit mode they want. Returns (company_name, mode)."""
-    if RICH:
-        console.print()
-        console.print(Panel(
-            "[bold cyan]Select Audit Mode[/bold cyan]\n\n"
-            "  [bold white]1[/bold white]  Analyze [cyan]YOUR OWN[/cyan] company\n"
-            "     [dim]Enter your company name for an internal-facing audit[/dim]\n\n"
-            "  [bold white]2[/bold white]  Analyze a [cyan]COMPETITOR[/cyan]\n"
-            "     [dim]Research any external company's AI stack[/dim]\n\n"
-            "  [bold white]3[/bold white]  [cyan]GENERIC[/cyan] audit\n"
-            "     [dim]Score against industry best practices — no specific company[/dim]\n\n"
-            "  [bold white]4[/bold white]  View past audits\n"
-            "     [dim]Browse saved reports and score history[/dim]\n\n"
-            "  [bold white]5[/bold white]  Exit\n"
-            "     [dim]Close AI Stack Doctor and return to the terminal[/dim]",
-            border_style="cyan", padding=(1, 2)
-        ))
-        choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3","4","5"], default="2")
-    else:
-        print("\n── Audit Mode ──────────────────────────────")
-        print("  1  Analyze YOUR OWN company")
-        print("  2  Analyze a COMPETITOR")
-        print("  3  GENERIC audit (industry best-practice benchmark)")
-        print("  4  View past audits")
-        print("  5  Exit")
-        choice = input("Choose [1/2/3/4/5]: ").strip().lower() or "2"
+    while True:
+        if RICH:
+            console.print()
+            console.print(Panel(
+                "[bold cyan]Select Audit Mode[/bold cyan]\n\n"
+                "  [bold white]1[/bold white]  Analyze [cyan]YOUR OWN[/cyan] company\n"
+                "     [dim]Enter your company name for an internal-facing audit[/dim]\n\n"
+                "  [bold white]2[/bold white]  Analyze a [cyan]COMPETITOR[/cyan]\n"
+                "     [dim]Research any external company's AI stack[/dim]\n\n"
+                "  [bold white]3[/bold white]  [cyan]GENERIC[/cyan] audit\n"
+                "     [dim]Score against industry best practices — no specific company[/dim]\n\n"
+                "  [bold white]4[/bold white]  View past audits\n"
+                "     [dim]Browse saved reports and score history[/dim]\n\n"
+                "  [bold white]5[/bold white]  Exit\n"
+                "     [dim]Close AI Stack Doctor and return to the terminal[/dim]",
+                border_style="cyan", padding=(1, 2)
+            ))
+            choice = Prompt.ask("[cyan]Choose mode[/cyan]", choices=["1","2","3","4","5"], default="2")
+        else:
+            print("\n── Audit Mode ──────────────────────────────")
+            print("  1  Analyze YOUR OWN company")
+            print("  2  Analyze a COMPETITOR")
+            print("  3  GENERIC audit (industry best-practice benchmark)")
+            print("  4  View past audits")
+            print("  5  Exit")
+            choice = input("Choose [1/2/3/4/5]: ").strip().lower() or "2"
 
-    # main() treats the company names "history" and "quit"/"exit"/"q" as
-    # commands. The mode menu used to accept only 1/2/3, so neither command was
-    # reachable from it, even though the welcome banner advertised both.
-    # Options 4 and 5 (or the words themselves in the plain-text menu) return
-    # those sentinels directly; Exit stays last by convention.
-    if choice in ("4", "history", "h"):
-        return "history", "history"
-    if choice in ("5", "q", "quit", "exit"):
-        return "quit", "quit"
+        # main() treats the company names "history" and "quit"/"exit"/"q" as
+        # commands. The mode menu used to accept only 1/2/3, so neither command was
+        # reachable from it, even though the welcome banner advertised both.
+        # Options 4 and 5 (or the words themselves in the plain-text menu) return
+        # those sentinels directly; Exit stays last by convention.
+        if choice in ("4", "history", "h"):
+            return "history", "history"
+        if choice in ("5", "q", "quit", "exit"):
+            return "quit", "quit"
+
+        # Audit modes (1/2/3) need a key. Check here, before the company-name
+        # prompt, and redisplay the menu rather than exit: history and exit
+        # never reach Claude, so they must stay reachable without a key.
+        if has_api_key():
+            break
+        _print_api_key_help()
 
     if choice == "3":
         return "Generic", "generic"
@@ -2907,22 +2915,30 @@ def has_api_key() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
 
 
+def _print_api_key_help() -> None:
+    """Show the missing-key message (stdout via rich, else stderr).
+
+    Shared by require_api_key() (which then exits) and the mode menu (which
+    redisplays instead), so both print the same text.
+    """
+    if RICH:
+        console.print(f"\n[red]✗ {API_KEY_HELP}[/red]\n")
+    else:
+        print(f"\n✗ {API_KEY_HELP}\n", file=sys.stderr)
+
+
 def require_api_key() -> None:
     """Exit with one clear line if no Anthropic credential is set.
 
     Without this, a missing key only surfaces at the first Claude call, as a
     ~30-line TypeError traceback from inside the SDK ("Could not resolve
     authentication method"). Called only by the paths that reach Claude
-    (an audit chosen at the menu, --api); --history, --set-search and the menu's
-    history and exit options work without a key.
+    (--api); the interactive menu checks has_api_key() itself, so --history,
+    --set-search and the menu's history and exit options work without a key.
     """
     if has_api_key():
         return
-    msg = API_KEY_HELP
-    if RICH:
-        console.print(f"\n[red]✗ {msg}[/red]\n")
-    else:
-        print(f"\n✗ {msg}\n", file=sys.stderr)
+    _print_api_key_help()
     sys.exit(1)
 
 
@@ -3003,12 +3019,6 @@ def main():
             if company.lower() == "history":
                 show_history()
                 continue
-
-            # Checked here, after the menu, not before it: history and exit
-            # never reach Claude, so they must work without a key (the
-            # --history flag already did, but a check ahead of the menu made
-            # menu option 4 exit with the key error).
-            require_api_key()
 
             # ── Check for previous audit (delta tracking)
             prev = get_last_report(company) if company.lower() not in ("generic",) else None
